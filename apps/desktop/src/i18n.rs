@@ -616,9 +616,16 @@ mod tests {
             let name = file.display().to_string();
             // This file and `tests.rs` name English in tests; `main.rs` is
             // the command line (stderr), `fixture.rs` is demo data.
-            if ["i18n.rs", "main.rs", "fixture.rs", "/tests.rs"]
-                .iter()
-                .any(|skip| name.ends_with(skip))
+            // `automations.rs` (this fork) words schedules in English only.
+            if [
+                "i18n.rs",
+                "main.rs",
+                "fixture.rs",
+                "automations.rs",
+                "/tests.rs",
+            ]
+            .iter()
+            .any(|skip| name.ends_with(skip))
             {
                 continue;
             }

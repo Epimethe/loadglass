@@ -270,5 +270,14 @@
   "desktop.key.readerFiles": "Previous or next file in the reader",
   "desktop.key.readerSource": "Rendered or source Markdown",
   "desktop.reader.secrets": { "one": "%1 secret hidden", "other": "%1 secrets hidden" },
-  "desktop.reader.items": { "one": "%1 item", "other": "%1 items" }
+  "desktop.reader.items": { "one": "%1 item", "other": "%1 items" },
+  "count.automation": {"one": "%1 automation", "other": "%1 automations"},
+  "kind.automation": "Automation",
+  "kind.tab.automation": "Automations",
+  "desktop.automation.failed": "Failed",
+  "desktop.automation.runsOn": "Runs on",
+  "desktop.automation.schedule": "Schedule",
+  "desktop.automation.lastRun": "Last run",
+  "desktop.automation.lastLog": "Last log line",
+  "desktop.automation.logFile": "Log file"
 }

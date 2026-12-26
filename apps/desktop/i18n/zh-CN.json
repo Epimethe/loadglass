@@ -270,5 +270,14 @@
   "desktop.key.readerFiles": "阅读器中的上一个或下一个文件",
   "desktop.key.readerSource": "Markdown 渲染或源码",
   "desktop.reader.secrets": { "other": "已隐藏 %1 个机密" },
-  "desktop.reader.items": { "other": "%1 项" }
+  "desktop.reader.items": { "other": "%1 项" },
+  "count.automation": {"other": "%1 个自动化"},
+  "kind.automation": "自动化",
+  "kind.tab.automation": "自动化",
+  "desktop.automation.failed": "失败",
+  "desktop.automation.runsOn": "运行位置",
+  "desktop.automation.schedule": "计划",
+  "desktop.automation.lastRun": "上次运行",
+  "desktop.automation.lastLog": "最后一行日志",
+  "desktop.automation.logFile": "日志文件"
 }

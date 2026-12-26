@@ -270,5 +270,14 @@
   "desktop.key.readerFiles": "리더에서 이전/다음 파일",
   "desktop.key.readerSource": "Markdown 렌더링/소스",
   "desktop.reader.secrets": { "other": "비밀 정보 %1개 숨김" },
-  "desktop.reader.items": { "other": "%1개 항목" }
+  "desktop.reader.items": { "other": "%1개 항목" },
+  "count.automation": {"other": "자동화 %1개"},
+  "kind.automation": "자동화",
+  "kind.tab.automation": "자동화",
+  "desktop.automation.failed": "실패",
+  "desktop.automation.runsOn": "실행 위치",
+  "desktop.automation.schedule": "일정",
+  "desktop.automation.lastRun": "마지막 실행",
+  "desktop.automation.lastLog": "마지막 로그 줄",
+  "desktop.automation.logFile": "로그 파일"
 }

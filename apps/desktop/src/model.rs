@@ -4,6 +4,7 @@
 //!
 //! Everything here is pure (no GPUI) so it is unit-tested with `cargo test`.
 
+use crate::automations::Automation;
 use crate::i18n::{t, tf, tn};
 use inventory_core::{ControlRecord, InventorySnapshot};
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,15 +14,18 @@ pub enum Kind {
     Skill,
     Mcp,
     Plugin,
+    /// A scheduled job on this Mac (`automations.rs`), not from the snapshot.
+    Automation,
     Catalog,
     Issue,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 5] = [
+    pub const ALL: [Kind; 6] = [
         Kind::Skill,
         Kind::Mcp,
         Kind::Plugin,
+        Kind::Automation,
         Kind::Catalog,
         Kind::Issue,
     ];
@@ -32,6 +36,7 @@ impl Kind {
             Kind::Skill => "skill",
             Kind::Mcp => "mcp",
             Kind::Plugin => "plugin",
+            Kind::Automation => "automation",
             Kind::Catalog => "catalog",
             Kind::Issue => "issue",
         }
@@ -42,6 +47,7 @@ impl Kind {
             "skill" | "skills" => Kind::Skill,
             "mcp" | "mcps" => Kind::Mcp,
             "plugin" | "plugins" => Kind::Plugin,
+            "automation" | "automations" => Kind::Automation,
             "catalog" | "catalogs" | "marketplace" => Kind::Catalog,
             "issue" | "issues" | "diagnostic" => Kind::Issue,
             _ => return None,
@@ -70,7 +76,7 @@ impl Kind {
         tn(&format!("count.{}", self.key()), n, &[])
     }
 
-    /// Catalogs and issues have no owner; the owner tabs do not apply.
+    /// Automations, catalogs and issues have no owner; the owner tabs do not apply.
     pub fn has_owner(self) -> bool {
         matches!(self, Kind::Skill | Kind::Mcp | Kind::Plugin)
     }
@@ -208,6 +214,8 @@ pub struct Record {
     pub child_mcps: usize,
     pub disambiguator: String,
     pub search_text: String,
+    /// The job behind an automation record.
+    pub automation: Option<Automation>,
 }
 
 impl Record {
@@ -276,6 +284,7 @@ impl Record {
             child_mcps: 0,
             disambiguator: String::new(),
             search_text: String::new(),
+            automation: None,
         }
     }
 
@@ -741,6 +750,24 @@ impl Inventory {
             workspaces: snapshot.scan.workspaces.clone(),
             status: snapshot.scan.status.clone(),
         }
+    }
+
+    /// Adds the jobs found on this Mac, which the snapshot does not carry.
+    pub fn with_automations(mut self, jobs: &[Automation]) -> Self {
+        for job in jobs {
+            let id = format!("automation:{}", job.label);
+            let mut record = Record::new(Kind::Automation, &id, &job.name, None);
+            record.owner = Owner::All;
+            record.path = job.path.clone();
+            record.summary = job.how.clone();
+            record.state = if job.is_on() { "active" } else { "disabled" }.into();
+            let mut record = record.finish();
+            record.search_text +=
+                &format!(" {} {} {}", job.label, job.via, job.schedule).to_lowercase();
+            record.automation = Some(job.clone());
+            self.records.push(record);
+        }
+        self
     }
 
     /// `~` for the home the scan resolved against; scanned projects outside

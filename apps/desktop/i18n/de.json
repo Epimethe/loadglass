@@ -270,5 +270,14 @@
   "desktop.key.readerFiles": "Vorherige oder nächste Datei im Reader",
   "desktop.key.readerSource": "Markdown gerendert oder als Quelltext",
   "desktop.reader.secrets": { "one": "%1 Geheimnis verborgen", "other": "%1 Geheimnisse verborgen" },
-  "desktop.reader.items": { "one": "%1 Eintrag", "other": "%1 Einträge" }
+  "desktop.reader.items": { "one": "%1 Eintrag", "other": "%1 Einträge" },
+  "count.automation": {"one": "%1 Automatisierung", "other": "%1 Automatisierungen"},
+  "kind.automation": "Automatisierung",
+  "kind.tab.automation": "Automatisierungen",
+  "desktop.automation.failed": "Fehlgeschlagen",
+  "desktop.automation.runsOn": "Läuft auf",
+  "desktop.automation.schedule": "Zeitplan",
+  "desktop.automation.lastRun": "Letzter Lauf",
+  "desktop.automation.lastLog": "Letzte Logzeile",
+  "desktop.automation.logFile": "Logdatei"
 }

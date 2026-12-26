@@ -270,5 +270,14 @@
   "desktop.key.readerFiles": "リーダーで前/次のファイル",
   "desktop.key.readerSource": "Markdown を表示/ソース",
   "desktop.reader.secrets": { "other": "秘密情報 %1 件を非表示" },
-  "desktop.reader.items": { "other": "%1 項目" }
+  "desktop.reader.items": { "other": "%1 項目" },
+  "count.automation": {"other": "%1 件の自動化"},
+  "kind.automation": "自動化",
+  "kind.tab.automation": "自動化",
+  "desktop.automation.failed": "失敗",
+  "desktop.automation.runsOn": "実行場所",
+  "desktop.automation.schedule": "スケジュール",
+  "desktop.automation.lastRun": "前回の実行",
+  "desktop.automation.lastLog": "ログの最終行",
+  "desktop.automation.logFile": "ログファイル"
 }
