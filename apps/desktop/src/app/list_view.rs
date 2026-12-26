@@ -9,7 +9,7 @@ const NAME_LINE: f32 = 22.;
 impl InventoryApp {
     fn row_subtitle(inv: &Inventory, r: &Record) -> String {
         if let Some(job) = &r.automation {
-            return format!("{} · {}", job.via, job.schedule);
+            return format!("{} · {}", job.runs_on(), job.schedule());
         }
         let base = match r.kind {
             Kind::Mcp => format!(

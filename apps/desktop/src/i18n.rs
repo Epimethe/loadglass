@@ -587,6 +587,8 @@ mod tests {
             "MCP servers",
             // Written into the settings file, not shown.
             "# Loadglass desktop settings. Edited by the app; safe to delete.\\n{}",
+            // launchctl's own output label, matched and never shown.
+            "last exit code",
             // Font family names.
             "IBM Plex Sans",
             "JetBrainsMono Nerd Font",
@@ -616,16 +618,9 @@ mod tests {
             let name = file.display().to_string();
             // This file and `tests.rs` name English in tests; `main.rs` is
             // the command line (stderr), `fixture.rs` is demo data.
-            // `automations.rs` (this fork) words schedules in English only.
-            if [
-                "i18n.rs",
-                "main.rs",
-                "fixture.rs",
-                "automations.rs",
-                "/tests.rs",
-            ]
-            .iter()
-            .any(|skip| name.ends_with(skip))
+            if ["i18n.rs", "main.rs", "fixture.rs", "/tests.rs"]
+                .iter()
+                .any(|skip| name.ends_with(skip))
             {
                 continue;
             }

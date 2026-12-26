@@ -197,16 +197,16 @@ the side panel takes the inspector's place beside the list; from 90 rems
 (about 1500 px) it is a third pane beside the inspector. The breakpoints
 live in `src/app/layout.rs`.
 
-## Automations (macOS, this fork)
+## Automations (macOS)
 
 The **Automations** tab lists the scheduled jobs in `~/Library/LaunchAgents`
 that run a script from your home folder: where and when each one runs, its last
 result and last log line. It only shows them; it cannot start, stop or change
-one. Updaters installed by apps are left out. Schedules and results are worded
-in English in every language.
+one. Updaters installed by apps are left out.
 
 A job is flagged when its last exit code is not 0, or when its last log line
-reads like a failure (scripts can log an error and still exit 0).
+reads like a failure (scripts can log an error and still exit 0). Secrets in
+that line are masked, and environment variables and arguments are never shown.
 
 Names and a short "how it works" are optional and stay on your machine, in
 `~/.config/loadglass/automations.toml`:

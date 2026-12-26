@@ -21,6 +21,16 @@ pub enum Kind {
 }
 
 impl Kind {
+    /// The tabs. Automations come from launchd, so only macOS has them.
+    #[cfg(not(target_os = "macos"))]
+    pub const ALL: [Kind; 5] = [
+        Kind::Skill,
+        Kind::Mcp,
+        Kind::Plugin,
+        Kind::Catalog,
+        Kind::Issue,
+    ];
+    #[cfg(target_os = "macos")]
     pub const ALL: [Kind; 6] = [
         Kind::Skill,
         Kind::Mcp,
@@ -47,7 +57,7 @@ impl Kind {
             "skill" | "skills" => Kind::Skill,
             "mcp" | "mcps" => Kind::Mcp,
             "plugin" | "plugins" => Kind::Plugin,
-            "automation" | "automations" => Kind::Automation,
+            "automation" | "automations" if cfg!(target_os = "macos") => Kind::Automation,
             "catalog" | "catalogs" | "marketplace" => Kind::Catalog,
             "issue" | "issues" | "diagnostic" => Kind::Issue,
             _ => return None,
@@ -763,7 +773,7 @@ impl Inventory {
             record.state = if job.is_on() { "active" } else { "disabled" }.into();
             let mut record = record.finish();
             record.search_text +=
-                &format!(" {} {} {}", job.label, job.via, job.schedule).to_lowercase();
+                &format!(" {} {} {}", job.label, job.runs_on(), job.schedule()).to_lowercase();
             record.automation = Some(job.clone());
             self.records.push(record);
         }

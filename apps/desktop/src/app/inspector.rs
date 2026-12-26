@@ -871,8 +871,8 @@ impl InventoryApp {
             .when(job.failed(), |d| d.text_color(th.urgent))
             .child(job.last_run());
         let mut fields = vec![
-            self.field(&t("desktop.automation.runsOn"), job.via.clone()),
-            self.field(&t("desktop.automation.schedule"), job.schedule.clone()),
+            self.field(&t("desktop.automation.runsOn"), job.runs_on()),
+            self.field(&t("desktop.automation.schedule"), job.schedule()),
             self.field(&t("desktop.automation.lastRun"), last_run),
         ];
         if !job.log_line.is_empty() {

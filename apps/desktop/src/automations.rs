@@ -13,8 +13,11 @@
 //! how = "Copies the folder to the cloud drive."
 //! ```
 //!
-//! Environment variables and script arguments are never read into a record.
+//! Environment variables and script arguments are never read into a record,
+//! and secrets in a log line are masked.
 
+use crate::i18n::{t, tf, tn};
+use inventory_core::mask_secrets;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
@@ -46,12 +49,34 @@ pub enum State {
     Exited(i32),
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// What a job starts, when no note says it better.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Program {
+    Python,
+    Shell,
+    Node,
+    #[default]
+    Other,
+}
+
+const TRIGGERS: [&str; 5] = [
+    "StartInterval",
+    "StartCalendarInterval",
+    "WatchPaths",
+    "KeepAlive",
+    "RunAtLoad",
+];
+
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Automation {
     pub label: String,
     pub name: String,
-    pub schedule: String,
+    /// The plist keys that start it; worded when shown, so a language change
+    /// needs no rescan.
+    pub triggers: Value,
+    /// The note's words; empty: say what kind of program it is.
     pub via: String,
+    pub program: Program,
     pub how: String,
     /// The script it starts, or its plist when there is none.
     pub path: String,
@@ -73,16 +98,31 @@ impl Automation {
         matches!(self.state, State::Exited(code) if code != 0) || reads_as_failure(&self.log_line)
     }
 
+    /// Where and with what it runs, in a few words.
+    pub fn runs_on(&self) -> String {
+        if !self.via.is_empty() {
+            return self.via.clone();
+        }
+        t(match self.program {
+            Program::Python => "desktop.automation.via.python",
+            Program::Shell => "desktop.automation.via.shell",
+            Program::Node => "desktop.automation.via.node",
+            Program::Other => "desktop.automation.via.program",
+        })
+    }
+
+    pub fn schedule(&self) -> String {
+        schedule(&self.triggers)
+    }
+
     pub fn last_run(&self) -> String {
         match self.state {
-            State::Off => "Not loaded, so it does not run".into(),
-            State::Running => "Running now".into(),
-            State::Waiting => "Not run since the last login".into(),
-            State::Exited(0) if self.failed() => {
-                "Exit code 0, but its log reports a failure".into()
-            }
-            State::Exited(0) => "OK".into(),
-            State::Exited(code) => format!("Failed with exit code {code}"),
+            State::Off => t("desktop.automation.run.off"),
+            State::Running => t("desktop.automation.run.now"),
+            State::Waiting => t("desktop.automation.run.waiting"),
+            State::Exited(0) if self.failed() => t("desktop.automation.run.logged"),
+            State::Exited(0) => t("desktop.automation.run.ok"),
+            State::Exited(code) => tf("desktop.automation.run.exit", &[&code.to_string()]),
         }
     }
 }
@@ -200,12 +240,19 @@ fn from_plist(
         return None;
     }
     let note = note.cloned().unwrap_or_default();
-    let or = |text: String, fallback: String| if text.is_empty() { fallback } else { text };
     Some(Automation {
-        name: or(note.name, label.clone()),
-        via: or(note.via, default_via(&command, script)),
+        name: if note.name.is_empty() {
+            label.clone()
+        } else {
+            note.name
+        },
+        via: note.via,
+        program: program(&command, script),
+        triggers: TRIGGERS
+            .iter()
+            .map(|key| (key.to_string(), plist[*key].clone()))
+            .collect(),
         how: note.how,
-        schedule: schedule(plist),
         path: script.map_or_else(|| file.display().to_string(), str::to_owned),
         log: ["StandardOutPath", "StandardErrorPath"]
             .iter()
@@ -231,7 +278,7 @@ fn own_script<'a>(command: &[&'a str], home: &Path) -> Option<&'a str> {
     })
 }
 
-fn default_via(command: &[&str], script: Option<&str>) -> String {
+fn program(command: &[&str], script: Option<&str>) -> Program {
     let extension = script
         .and_then(|s| Path::new(s).extension())
         .and_then(|e| e.to_str())
@@ -241,13 +288,12 @@ fn default_via(command: &[&str], script: Option<&str>) -> String {
         .and_then(|p| Path::new(p).file_name())
         .and_then(|p| p.to_str())
         .unwrap_or_default();
-    let kind = match (extension, program) {
-        ("py", _) => "Python script",
-        ("sh" | "zsh" | "bash", _) | (_, "sh" | "zsh" | "bash") => "Shell script",
-        ("js" | "mjs" | "ts", _) | (_, "node") => "Node script",
-        _ => "Program",
-    };
-    format!("{kind} on this Mac")
+    match (extension, program) {
+        ("py", _) => Program::Python,
+        ("sh" | "zsh" | "bash", _) | (_, "sh" | "zsh" | "bash") => Program::Shell,
+        ("js" | "mjs" | "ts", _) | (_, "node") => Program::Node,
+        _ => Program::Other,
+    }
 }
 
 /// When launchd starts it, in words: "Hourly 09:05–18:05, at login".
@@ -267,19 +313,19 @@ fn schedule(plist: &Value) -> String {
             .as_str()
             .and_then(|p| Path::new(p).file_name())
             .and_then(|n| n.to_str())
-            .unwrap_or("a file");
-        parts.push(format!("when {name} changes"));
+            .unwrap_or("…");
+        parts.push(tf("desktop.automation.when.changes", &[name]));
     }
     match &plist["KeepAlive"] {
-        Value::Bool(true) => parts.push("always running".into()),
-        Value::Object(_) => parts.push("restarted when needed".into()),
+        Value::Bool(true) => parts.push(t("desktop.automation.when.always")),
+        Value::Object(_) => parts.push(t("desktop.automation.when.restarted")),
         _ => {}
     }
     if plist["RunAtLoad"].as_bool() == Some(true) {
-        parts.push("at login".into());
+        parts.push(t("desktop.automation.when.login"));
     }
     if parts.is_empty() {
-        return "Only when started by hand".into();
+        return t("desktop.automation.when.manual");
     }
     let text = parts.join(", ");
     let mut chars = text.chars();
@@ -291,16 +337,12 @@ fn schedule(plist: &Value) -> String {
 
 fn every(seconds: u64) -> String {
     let (n, unit) = match seconds {
-        s if s > 0 && s % 86_400 == 0 => (s / 86_400, "day"),
-        s if s > 0 && s % 3_600 == 0 => (s / 3_600, "hour"),
-        s if s > 0 && s % 60 == 0 => (s / 60, "minute"),
-        s => (s, "second"),
+        s if s > 0 && s % 86_400 == 0 => (s / 86_400, "desktop.automation.every.day"),
+        s if s > 0 && s % 3_600 == 0 => (s / 3_600, "desktop.automation.every.hour"),
+        s if s > 0 && s % 60 == 0 => (s / 60, "desktop.automation.every.minute"),
+        s => (s, "desktop.automation.every.second"),
     };
-    if n == 1 {
-        format!("every {unit}")
-    } else {
-        format!("every {n} {unit}s")
-    }
+    tn(unit, n as usize, &[])
 }
 
 /// Entries for the same days are read together; three or more in a row an
@@ -321,7 +363,10 @@ fn calendar_text(entries: &[&Value]) -> Vec<String> {
         let mut i = 0;
         while i < times.len() {
             let (Some(hour), minute) = times[i] else {
-                parts.push(format!("every hour at :{:02}", times[i].1));
+                parts.push(tf(
+                    "desktop.automation.when.minute",
+                    &[&format!("{:02}", times[i].1)],
+                ));
                 i += 1;
                 continue;
             };
@@ -330,8 +375,9 @@ fn calendar_text(entries: &[&Value]) -> Vec<String> {
                 .count();
             if run >= 3 {
                 let last = hour + run as u64 - 1;
-                parts.push(format!(
-                    "hourly {hour:02}:{minute:02}–{last:02}:{minute:02}"
+                parts.push(tf(
+                    "desktop.automation.when.hourly",
+                    &[&format!("{hour:02}:{minute:02}–{last:02}:{minute:02}")],
                 ));
                 i += run;
             } else {
@@ -341,25 +387,35 @@ fn calendar_text(entries: &[&Value]) -> Vec<String> {
         }
         let text = parts.join(", ");
         out.push(match day.as_str() {
-            "" if times.len() == 1 && times[0].0.is_some() => format!("daily at {text}"),
+            "" if times.len() == 1 && times[0].0.is_some() => {
+                tf("desktop.automation.when.daily", &[&text])
+            }
             "" => text,
-            _ => format!("{day} at {text}"),
+            _ => tf("desktop.automation.when.on", &[&day, &text]),
         });
     }
     out
 }
 
 fn day_text(entry: &Value) -> String {
-    const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const DAYS: [&str; 7] = [
+        "desktop.automation.sun",
+        "desktop.automation.mon",
+        "desktop.automation.tue",
+        "desktop.automation.wed",
+        "desktop.automation.thu",
+        "desktop.automation.fri",
+        "desktop.automation.sat",
+    ];
     let mut parts = Vec::new();
     if let Some(day) = entry["Weekday"].as_u64() {
-        parts.push(DAYS[(day % 7) as usize].to_owned());
+        parts.push(t(DAYS[(day % 7) as usize]));
     }
     if let Some(day) = entry["Day"].as_u64() {
-        parts.push(format!("day {day}"));
+        parts.push(tf("desktop.automation.when.day", &[&day.to_string()]));
     }
     if let Some(month) = entry["Month"].as_u64() {
-        parts.push(format!("month {month}"));
+        parts.push(tf("desktop.automation.when.month", &[&month.to_string()]));
     }
     parts.join(", ")
 }
@@ -374,6 +430,9 @@ fn launchd_state(label: &str) -> State {
         .unwrap_or_default()
 }
 
+/// `launchctl print`'s own label, not display text.
+const EXIT_CODE: &str = "last exit code";
+
 /// Reads the service's own lines of `launchctl print` (one tab deep).
 fn parse_state(text: &str) -> State {
     let value = |key: &str| {
@@ -387,7 +446,7 @@ fn parse_state(text: &str) -> State {
         return State::Running;
     }
     // "0", "1", "78: EX_CONFIG" or "(never exited)".
-    value("last exit code")
+    value(EXIT_CODE)
         .and_then(|v| v.split(':').next()?.trim().parse().ok())
         .map_or(State::Waiting, State::Exited)
 }
@@ -413,7 +472,9 @@ fn log_tail(path: &Path) -> Option<(String, String)> {
         .map(str::trim)
         .find(|line| !line.is_empty())
         .unwrap_or_default();
-    Some((time, line.chars().take(MAX_LOG_LINE).collect()))
+    // Mask first: a token cut in half may no longer look like one.
+    let line = mask_secrets(line).chars().take(MAX_LOG_LINE).collect();
+    Some((time, line))
 }
 
 /// `automations.toml` beside the app's settings.
@@ -476,7 +537,7 @@ mod tests {
             (job.name.as_str(), job.path.as_str()),
             ("a.b", "/Users/me/x/run.py")
         );
-        assert_eq!(job.via, "Python script on this Mac");
+        assert_eq!(job.program, Program::Python);
         assert!(!format!("{job:?}").contains("secret"));
 
         let updater = json!(["/Users/me/Library/App/Updater", "--wake"]);
